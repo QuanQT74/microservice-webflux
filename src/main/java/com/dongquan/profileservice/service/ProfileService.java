@@ -52,7 +52,7 @@ public class ProfileService {
     public Mono<ProfileDTO> createProfile(ProfileDTO profileDTO){
         return Mono.just(profileDTO)
                 .map(ProfileDTO::dtoToEntity)
-                .flatMap(profileRepository::save)
+                .flatMap(profile -> profileRepository.save(profile))
                 .map(ProfileDTO::entityToDto)
                 .doOnError(throwable -> log.error(throwable.getMessage()))
                 .doOnSuccess(profileDTO1 ->{
@@ -61,5 +61,21 @@ public class ProfileService {
                         eventProducer.send(Constant.PROFILE_ONBOAEDING_TOPIC,gson.toJson(profileDTO1)).subscribe();
                     }
                 });
+    }
+    public Mono<ProfileDTO> updateStatusProfile(ProfileDTO profileDTO){
+        return getDetailAccountByEmail(profileDTO.getEmail())
+                .map(ProfileDTO::dtoToEntity)
+                .flatMap(profile -> {
+                    profile.setStatus(profileDTO.getStatus());
+                    return profileRepository.save(profile);
+                })
+                .map(ProfileDTO::entityToDto)
+                .doOnError(throwable -> log.error(throwable.getMessage()));
+    }
+
+    public Mono<ProfileDTO> getDetailAccountByEmail(String email){
+        return profileRepository.findByEmail(email)
+                .map(ProfileDTO::entityToDto)
+                .switchIfEmpty(Mono.error(new CommonException("PF03","Profile not found",HttpStatus.NOT_FOUND)));
     }
 }
